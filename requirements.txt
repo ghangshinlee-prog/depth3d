@@ -1,0 +1,14 @@
+# Core ML / depth
+torch>=2.2
+transformers>=4.40
+pillow
+numpy<2.0
+# Image ops + DIBR
+opencv-python-headless
+# Video IO (bundles a static ffmpeg binary, no system ffmpeg needed)
+imageio>=2.34
+imageio-ffmpeg
+# Web UI
+fastapi
+uvicorn
+python-multipart

@@ -1,0 +1,29 @@
+# Virtual environment — NEVER copy/commit; recreate per machine
+.venv/
+venv/
+
+# Runtime job data (uploads + outputs) — can be large (GBs)
+_jobs/
+
+# Generated media / scratch
+*.mp4
+*.mov
+*.mkv
+preview_*.png
+
+# Python caches
+__pycache__/
+*.pyc
+.DS_Store
+
+# Hugging Face model cache (auto-downloads on first run)
+.cache/
+
+# PRIVATE — contains personal / immigration / financial details.
+# Kept locally, never published. Do not remove this line.
+BUSINESS_PLAN.md
+
+# Wiggle demo GIFs are committed intentionally (see .gitignore note below);
+# but keep large scratch outputs out.
+out_*.mp4
+_incoming/

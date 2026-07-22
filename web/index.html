@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>depth3d — 2D → 3D</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; margin: 0;
+         background: #0e1116; color: #e6edf3; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #8b949e; margin: 0 0 24px; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+          padding: 20px; margin-bottom: 20px; }
+  label { display: block; font-size: 13px; color: #adbac7; margin: 14px 0 4px; }
+  input[type=file], select, input[type=number] {
+    width: 100%; background: #0d1117; color: #e6edf3; border: 1px solid #30363d;
+    border-radius: 8px; padding: 9px 10px; font: inherit; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 130px; }
+  .chk { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .chk input { width: auto; }
+  button { background: #2f81f7; color: #fff; border: 0; border-radius: 8px;
+           padding: 12px 16px; font: 600 15px/1 inherit; cursor: pointer; }
+  button.full { width: 100%; margin-top: 22px; }
+  button.ghost { background: #21262d; color: #adbac7; padding: 7px 12px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .hint { font-size: 12px; color: #6e7681; margin-top: 4px; }
+  .qhead { display: flex; justify-content: space-between; align-items: center; }
+  .qhead h2 { font-size: 16px; margin: 0; }
+  .job { border-top: 1px solid #21262d; padding: 12px 0; }
+  .job:first-of-type { border-top: 0; }
+  .jrow { display: flex; align-items: center; gap: 10px; }
+  .jname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; text-transform: uppercase;
+         letter-spacing: .03em; }
+  .t-queued { background: #21262d; color: #adbac7; }
+  .t-running { background: #1f3a5f; color: #79c0ff; }
+  .t-done { background: #1b3a26; color: #6fdc8c; }
+  .t-error, .t-canceled { background: #3a1d1d; color: #ff9b9b; }
+  .bar { height: 6px; background: #21262d; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar > i { display: block; height: 100%; width: 0; background: #2f81f7; transition: width .3s; }
+  a.dl { color: #6fdc8c; text-decoration: none; font-size: 13px; font-weight: 600; }
+  .empty { color: #6e7681; font-size: 13px; padding: 8px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>depth3d</h1>
+  <p class="sub">Convert 2D clips into 3D side-by-side video. Drop in several at once — they queue up.</p>
+
+  <div class="card">
+    <label>Video files (you can select multiple)</label>
+    <input type="file" id="files" accept="video/*" multiple />
+
+    <div class="row">
+      <div>
+        <label>Depth model</label>
+        <select id="model">
+          <option value="small">Small — fast</option>
+          <option value="base">Base — balanced</option>
+          <option value="large">Large — best</option>
+        </select>
+      </div>
+      <div>
+        <label>Output format</label>
+        <select id="output_format">
+          <option value="sbs">Full SBS</option>
+          <option value="anaglyph">Anaglyph (red/cyan)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>3D strength (disparity px)</label>
+        <input type="number" id="max_disparity" value="24" min="0" max="80" step="1" />
+      </div>
+      <div>
+        <label>Convergence (0–1)</label>
+        <input type="number" id="convergence" value="0.5" min="0" max="1" step="0.05" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Work size (longest side, px)</label>
+        <input type="number" id="work_size" value="0" min="0" step="64" />
+        <div class="hint">0 = full resolution. Lower = faster.</div>
+      </div>
+      <div>
+        <label>Max frames (test)</label>
+        <input type="number" id="max_frames" value="0" min="0" step="1" />
+        <div class="hint">0 = whole video.</div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Zoom (확대) — for XREAL</label>
+        <input type="number" id="zoom" value="1.0" min="1" max="2.5" step="0.05" />
+        <div class="hint">1.0 = none. 1.2–1.5 = magnified.</div>
+      </div>
+      <div>
+        <label>Fisheye / dome (어안)</label>
+        <input type="number" id="fisheye" value="0" min="-0.5" max="0.6" step="0.05" />
+        <div class="hint">0 = none. 0.2–0.4 = curved immersive.</div>
+      </div>
+    </div>
+
+    <div class="chk">
+      <input type="checkbox" id="half_sbs" />
+      <label style="margin:0">Half-width SBS (keep 16:9)</label>
+    </div>
+
+    <button class="full" id="go">Add to queue</button>
+    <div class="hint" id="addmsg"></div>
+  </div>
+
+  <div class="card">
+    <div class="qhead">
+      <h2>Queue</h2>
+      <button class="ghost" id="clear">Clear finished</button>
+    </div>
+    <div id="queue"><div class="empty">No jobs yet.</div></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+$("go").onclick = async () => {
+  const files = $("files").files;
+  if (!files.length) { $("addmsg").textContent = "Choose one or more videos first."; return; }
+  const fd = new FormData();
+  for (const f of files) fd.append("files", f);
+  for (const k of ["model","output_format","max_disparity","convergence","work_size","max_frames","zoom","fisheye"])
+    fd.append(k, $(k).value);
+  fd.append("half_sbs", $("half_sbs").checked ? "true" : "false");
+
+  $("go").disabled = true;
+  $("addmsg").textContent = "Uploading…";
+  const res = await fetch("/convert", { method: "POST", body: fd });
+  const { job_ids } = await res.json();
+  $("addmsg").textContent = `Queued ${job_ids.length} job(s).`;
+  $("files").value = "";
+  $("go").disabled = false;
+  refresh();
+};
+
+$("clear").onclick = async () => { await fetch("/clear", { method: "POST" }); refresh(); };
+
+async function cancelJob(id) { await fetch("/cancel/" + id, { method: "POST" }); refresh(); }
+window.cancelJob = cancelJob;
+
+function jobHTML(j) {
+  const pct = j.total ? Math.round(100 * j.done / j.total) : (j.status === "done" ? 100 : 0);
+  let right = "";
+  if (j.status === "queued")
+    right = `<button class="ghost" onclick="cancelJob('${j.id}')">Cancel</button>`;
+  else if (j.status === "done")
+    right = `<a class="dl" href="/download/${j.id}">⬇ Download</a>`;
+  const showBar = j.status === "running" || j.status === "queued";
+  const info = j.status === "running"
+      ? `Frame ${j.done}${j.total ? " / " + j.total : ""} (${pct}%)`
+      : (j.status === "error" ? (j.error || "failed").split("\n").pop() : "");
+  return `<div class="job">
+      <div class="jrow">
+        <span class="jname">${j.filename}</span>
+        <span class="tag t-${j.status}">${j.status}</span>
+        ${right}
+      </div>
+      ${showBar ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}
+      ${info ? `<div class="hint">${info}</div>` : ""}
+    </div>`;
+}
+
+async function refresh() {
+  try {
+    const { jobs } = await (await fetch("/jobs")).json();
+    const el = $("queue");
+    el.innerHTML = jobs.length ? jobs.map(jobHTML).join("") : `<div class="empty">No jobs yet.</div>`;
+  } catch (e) { /* server momentarily busy */ }
+}
+
+setInterval(refresh, 800);
+refresh();
+</script>
+</body>
+</html>
